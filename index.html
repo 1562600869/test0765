@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>透视练习 — Perspective Practice</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg-deep: #0f0f1a;
+    --bg-surface: #1a1a2e;
+    --bg-toolbar: #16213e;
+    --accent-green: #4ecca3;
+    --accent-orange: #ff6b35;
+    --accent-orange-dim: rgba(255, 107, 53, 0.25);
+    --accent-red: #e74c6f;
+    --accent-blue: #3a86ff;
+    --text-primary: #e8e8f0;
+    --text-secondary: #8b8ba7;
+    --text-dim: #5a5a78;
+    --border-color: #2a2a4a;
+    --guide-color: #e8d44d;
+    --draw-color: #ffffff;
+    --vp-glow: rgba(255, 107, 53, 0.5);
+    --toolbar-shadow: 0 2px 20px rgba(0,0,0,0.5);
+    --btn-radius: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  .toolbar {
+    background: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border-color);
+    box-shadow: var(--toolbar-shadow);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    height: 56px;
+    gap: 6px;
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .toolbar .brand {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--accent-green);
+    margin-right: 20px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    text-shadow: 0 0 12px rgba(78, 204, 163, 0.3);
+  }
+
+  .toolbar .divider {
+    width: 1px;
+    height: 28px;
+    background: var(--border-color);
+    margin: 0 8px;
+    flex-shrink: 0;
+  }
+
+  .toolbar .btn-group {
+    display: flex;
+    gap: 2px;
+    background: rgba(0,0,0,0.25);
+    border-radius: var(--btn-radius);
+    padding: 3px;
+  }
+
+  .btn {
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    background: transparent;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    outline: none;
+  }
+
+  .btn:hover {
+    color: var(--text-primary);
+    background: rgba(255,255,255,0.06);
+  }
+
+  .btn.active {
+    color: var(--bg-deep);
+    background: var(--accent-green);
+    font-weight: 600;
+    box-shadow: 0 0 12px rgba(78, 204, 163, 0.35);
+  }
+
+  .btn.tool-active {
+    color: var(--bg-deep);
+    background: var(--accent-orange);
+    font-weight: 600;
+    box-shadow: 0 0 12px var(--accent-orange-dim);
+  }
+
+  .btn-icon {
+    font-size: 16px;
+    line-height: 1;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .btn-export {
+    margin-left: auto;
+    color: var(--accent-green);
+    border: 1px solid rgba(78, 204, 163, 0.3);
+    background: rgba(78, 204, 163, 0.08);
+  }
+
+  .btn-export:hover {
+    background: rgba(78, 204, 163, 0.18);
+    box-shadow: 0 0 16px rgba(78, 204, 163, 0.2);
+  }
+
+  .btn-clear {
+    color: var(--accent-red);
+    border: 1px solid rgba(231, 76, 111, 0.2);
+    background: rgba(231, 76, 111, 0.06);
+  }
+
+  .btn-clear:hover {
+    background: rgba(231, 76, 111, 0.15);
+  }
+
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .statusbar {
+    background: var(--bg-toolbar);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    height: 30px;
+    gap: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .statusbar .status-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .statusbar .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .statusbar .dot.green { background: var(--accent-green); box-shadow: 0 0 6px rgba(78,204,163,0.5); }
+  .statusbar .dot.orange { background: var(--accent-orange); box-shadow: 0 0 6px var(--accent-orange-dim); }
+  .statusbar .dot.blue { background: var(--accent-blue); box-shadow: 0 0 6px rgba(58,134,255,0.4); }
+  .statusbar .dot.yellow { background: var(--guide-color); box-shadow: 0 0 6px rgba(232,212,77,0.4); }
+
+  .toast {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: var(--bg-toolbar);
+    border: 1px solid var(--accent-green);
+    color: var(--accent-green);
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(78, 204, 163, 0.2);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .perspective-count-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .perspective-count-ctrl input {
+    width: 42px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    text-align: center;
+    padding: 2px 4px;
+    outline: none;
+  }
+
+  .perspective-count-ctrl input:focus {
+    border-color: var(--accent-green);
+  }
+
+  .line-width-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .line-width-ctrl input[type="range"] {
+    width: 60px;
+    accent-color: var(--accent-orange);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="brand">◈ PERSPECTIVE</span>
+  <div class="divider"></div>
+
+  <div class="btn-group">
+    <button class="btn active" id="btn-one-point" onclick="setMode('one-point')">
+      <span class="btn-icon">①</span> 一点透视
+    </button>
+    <button class="btn" id="btn-two-point" onclick="setMode('two-point')">
+      <span class="btn-icon">②</span> 两点透视
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="btn-group">
+    <button class="btn tool-active" id="btn-select" onclick="setTool('select')">
+      <span class="btn-icon">⇱</span> 选择
+    </button>
+    <button class="btn" id="btn-guide" onclick="setTool('guide')">
+      <span class="btn-icon">⟋</span> 辅助线
+    </button>
+    <button class="btn" id="btn-draw" onclick="setTool('draw')">
+      <span class="btn-icon">✎</span> 绘制
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="perspective-count-ctrl">
+    辐射线 <input type="number" id="line-count" value="24" min="4" max="72" step="2" onchange="updateLineCount(this.value)">
+  </div>
+
+  <div class="line-width-ctrl">
+    笔宽 <input type="range" id="draw-width" min="1" max="8" value="2" oninput="state.drawWidth=+this.value">
+  </div>
+
+  <div class="divider"></div>
+
+  <button class="btn btn-clear" onclick="clearDrawing()">
+    <span class="btn-icon">✕</span> 清除绘制
+  </button>
+
+  <button class="btn btn-export" onclick="exportPNG()">
+    <span class="btn-icon">⤓</span> 导出 PNG
+  </button>
+</div>
+
+<div class="canvas-wrap" id="canvas-wrap">
+  <canvas id="main-canvas"></canvas>
+</div>
+
+<div class="statusbar">
+  <div class="status-item">
+    <span class="dot green"></span>
+    <span id="status-mode">一点透视</span>
+  </div>
+  <div class="status-item">
+    <span class="dot orange"></span>
+    <span id="status-vp">VP1: (0, 0)</span>
+  </div>
+  <div class="status-item" id="status-vp2-wrap" style="display:none">
+    <span class="dot orange"></span>
+    <span id="status-vp2">VP2: (0, 0)</span>
+  </div>
+  <div class="status-item">
+    <span class="dot yellow"></span>
+    <span id="status-guides">辅助线: 0</span>
+  </div>
+  <div class="status-item">
+    <span class="dot blue"></span>
+    <span id="status-tool">选择模式</span>
+  </div>
+  <div class="status-item" style="margin-left:auto; color: var(--text-dim);">
+    <span id="status-hint">拖拽消失点以调整位置</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var state = {
+  mode: 'one-point',
+  tool: 'select',
+  vanishingPoints: [],
+  guideLines: [],
+  drawPaths: [],
+  currentPath: null,
+  perspectiveLineCount: 24,
+  drawWidth: 2,
+  draggingVP: null,
+  draggingGuideStart: null,
+  selectedGuideIdx: -1,
+  tempGuideLine: null,
+  isDrawing: false,
+  hoverVP: null,
+  canvasW: 0,
+  canvasH: 0,
+};
+
+var canvas = document.getElementById('main-canvas');
+var ctx = canvas.getContext('2d');
+var wrap = document.getElementById('canvas-wrap');
+var dpr = window.devicePixelRatio || 1;
+
+function resize() {
+  var rect = wrap.getBoundingClientRect();
+  state.canvasW = rect.width;
+  state.canvasH = rect.height;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  render();
+}
+
+function initVanishingPoints() {
+  var cx = state.canvasW / 2;
+  var cy = state.canvasH / 2;
+  if (state.mode === 'one-point') {
+    state.vanishingPoints = [{ x: cx, y: cy * 0.45 }];
+  } else {
+    state.vanishingPoints = [
+      { x: cx * 0.25, y: cy * 0.45 },
+      { x: cx * 1.75, y: cy * 0.45 },
+    ];
+  }
+  updateStatusBar();
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  state.guideLines = [];
+  state.selectedGuideIdx = -1;
+  document.getElementById('btn-one-point').className = 'btn' + (mode === 'one-point' ? ' active' : '');
+  document.getElementById('btn-two-point').className = 'btn' + (mode === 'two-point' ? ' active' : '');
+  document.getElementById('status-vp2-wrap').style.display = mode === 'two-point' ? 'flex' : 'none';
+  initVanishingPoints();
+  render();
+}
+
+function setTool(tool) {
+  state.tool = tool;
+  state.selectedGuideIdx = -1;
+  document.getElementById('btn-select').className = 'btn' + (tool === 'select' ? ' tool-active' : '');
+  document.getElementById('btn-guide').className = 'btn' + (tool === 'guide' ? ' tool-active' : '');
+  document.getElementById('btn-draw').className = 'btn' + (tool === 'draw' ? ' tool-active' : '');
+  canvas.style.cursor = tool === 'draw' ? 'crosshair' : tool === 'guide' ? 'crosshair' : 'default';
+  updateStatusBar();
+  render();
+}
+
+function updateLineCount(val) {
+  state.perspectiveLineCount = Math.max(4, Math.min(72, parseInt(val) || 24));
+  document.getElementById('line-count').value = state.perspectiveLineCount;
+  render();
+}
+
+function updateStatusBar() {
+  var modeText = state.mode === 'one-point' ? '一点透视' : '两点透视';
+  document.getElementById('status-mode').textContent = modeText;
+  if (state.vanishingPoints.length > 0) {
+    var vp1 = state.vanishingPoints[0];
+    document.getElementById('status-vp').textContent = 'VP1: (' + Math.round(vp1.x) + ', ' + Math.round(vp1.y) + ')';
+  }
+  if (state.vanishingPoints.length > 1) {
+    var vp2 = state.vanishingPoints[1];
+    document.getElementById('status-vp2').textContent = 'VP2: (' + Math.round(vp2.x) + ', ' + Math.round(vp2.y) + ')';
+  }
+  document.getElementById('status-guides').textContent = '辅助线: ' + state.guideLines.length;
+  var toolTexts = { select: '选择模式', guide: '辅助线模式', draw: '绘制模式' };
+  document.getElementById('status-tool').textContent = toolTexts[state.tool] || '';
+  var hints = {
+    select: '拖拽消失点调整位置 · 点击辅助线选中 · Delete键删除',
+    guide: '在画布上拖拽以添加辅助线',
+    draw: '在画布上按住鼠标自由绘制',
+  };
+  document.getElementById('status-hint').textContent = hints[state.tool] || '';
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show';
+  setTimeout(function() { t.className = 'toast'; }, 1800);
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  var dx = x2 - x1;
+  var dy = y2 - y1;
+  var lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  var t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  var projX = x1 + t * dx;
+  var projY = y1 + t * dy;
+  return Math.hypot(px - projX, py - projY);
+}
+
+function render() {
+  ctx.clearRect(0, 0, state.canvasW, state.canvasH);
+  drawBackground();
+  drawPerspectiveLines();
+  drawGuideLines();
+  drawTempGuideLine();
+  drawPaths();
+  drawCurrentPath();
+  drawVanishingPoints();
+}
+
+function drawBackground() {
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fillRect(0, 0, state.canvasW, state.canvasH);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth = 0.5;
+  var gridSize = 40;
+  ctx.beginPath();
+  for (var x = 0; x <= state.canvasW; x += gridSize) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, state.canvasH);
+  }
+  for (var y = 0; y <= state.canvasH; y += gridSize) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(state.canvasW, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(0, state.canvasH * 0.45);
+  ctx.lineTo(state.canvasW, state.canvasH * 0.45);
+  ctx.stroke();
+}
+
+function drawPerspectiveLines() {
+  var maxDist = Math.hypot(state.canvasW, state.canvasH) * 1.2;
+  var count = state.perspectiveLineCount;
+
+  state.vanishingPoints.forEach(function(vp, vpIdx) {
+    var alpha = state.vanishingPoints.length > 1 ? 0.12 : 0.18;
+    var hue = vpIdx === 0 ? '78, 204, 163' : '58, 134, 255';
+
+    for (var i = 0; i < count; i++) {
+      var angle = (2 * Math.PI / count) * i;
+      var endX = vp.x + Math.cos(angle) * maxDist;
+      var endY = vp.y + Math.sin(angle) * maxDist;
+
+      ctx.strokeStyle = 'rgba(' + hue + ',' + alpha + ')';
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(vp.x, vp.y);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  });
+}
+
+function drawGuideLines() {
+  state.guideLines.forEach(function(gl, idx) {
+    var isSelected = idx === state.selectedGuideIdx;
+    ctx.strokeStyle = isSelected ? 'rgba(232, 212, 77, 0.9)' : 'rgba(232, 212, 77, 0.45)';
+    ctx.lineWidth = isSelected ? 2 : 1.2;
+    ctx.setLineDash(isSelected ? [6, 4] : [4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(gl.x1, gl.y1);
+    ctx.lineTo(gl.x2, gl.y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (isSelected) {
+      ctx.fillStyle = 'rgba(232, 212, 77, 0.8)';
+      [{ x: gl.x1, y: gl.y1 }, { x: gl.x2, y: gl.y2 }].forEach(function(p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  });
+}
+
+function drawTempGuideLine() {
+  if (!state.tempGuideLine) return;
+  var gl = state.tempGuideLine;
+  ctx.strokeStyle = 'rgba(232, 212, 77, 0.6)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(gl.x1, gl.y1);
+  ctx.lineTo(gl.x2, gl.y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawPaths() {
+  state.drawPaths.forEach(function(path) {
+    if (path.length < 2) return;
+    ctx.strokeStyle = 'rgba(230, 195, 160, 0.9)';
+    ctx.lineWidth = path.lineWidth || state.drawWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (var i = 1; i < path.length; i++) {
+      var prev = path[i - 1];
+      var curr = path[i];
+      var mx = (prev.x + curr.x) / 2;
+      var my = (prev.y + curr.y) / 2;
+      ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+    }
+    var last = path[path.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+  });
+}
+
+function drawCurrentPath() {
+  if (!state.currentPath || state.currentPath.length < 2) return;
+  ctx.strokeStyle = 'rgba(230, 195, 160, 0.9)';
+  ctx.lineWidth = state.drawWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(state.currentPath[0].x, state.currentPath[0].y);
+  for (var i = 1; i < state.currentPath.length; i++) {
+    var prev = state.currentPath[i - 1];
+    var curr = state.currentPath[i];
+    var mx = (prev.x + curr.x) / 2;
+    var my = (prev.y + curr.y) / 2;
+    ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+  }
+  var last = state.currentPath[state.currentPath.length - 1];
+  ctx.lineTo(last.x, last.y);
+  ctx.stroke();
+}
+
+function drawVanishingPoints() {
+  state.vanishingPoints.forEach(function(vp, idx) {
+    var isHover = state.hoverVP === idx;
+    var isDrag = state.draggingVP === idx;
+    var r = isDrag ? 14 : isHover ? 12 : 9;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 107, 53, 0.6)';
+    ctx.shadowBlur = isDrag ? 24 : isHover ? 18 : 12;
+
+    var grad = ctx.createRadialGradient(vp.x, vp.y, 0, vp.x, vp.y, r);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.35, '#ff8c5a');
+    grad.addColorStop(1, '#ff6b35');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(vp.x, vp.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(vp.x, vp.y, r + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 107, 53, 0.7)';
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('VP' + (idx + 1), vp.x, vp.y - r - 10);
+  });
+}
+
+function getCanvasPos(e) {
+  var rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function findNearVP(pos, threshold) {
+  threshold = threshold || 20;
+  for (var i = 0; i < state.vanishingPoints.length; i++) {
+    var vp = state.vanishingPoints[i];
+    if (Math.hypot(pos.x - vp.x, pos.y - vp.y) < threshold) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function findNearGuideLine(pos, threshold) {
+  threshold = threshold || 8;
+  var bestIdx = -1;
+  var bestDist = threshold;
+  for (var i = 0; i < state.guideLines.length; i++) {
+    var gl = state.guideLines[i];
+    var d = distToSegment(pos.x, pos.y, gl.x1, gl.y1, gl.x2, gl.y2);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+canvas.addEventListener('mousedown', function(e) {
+  var pos = getCanvasPos(e);
+
+  if (state.tool === 'select') {
+    var vpIdx = findNearVP(pos, 22);
+    if (vpIdx >= 0) {
+      state.draggingVP = vpIdx;
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+    var glIdx = findNearGuideLine(pos, 8);
+    state.selectedGuideIdx = glIdx;
+    render();
+  } else if (state.tool === 'guide') {
+    state.draggingGuideStart = { x: pos.x, y: pos.y };
+    state.tempGuideLine = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+  } else if (state.tool === 'draw') {
+    state.isDrawing = true;
+    state.currentPath = [{ x: pos.x, y: pos.y, lineWidth: state.drawWidth }];
+    state.currentPath.lineWidth = state.drawWidth;
+  }
+});
+
+canvas.addEventListener('mousemove', function(e) {
+  var pos = getCanvasPos(e);
+
+  if (state.draggingVP !== null) {
+    var clampedX = Math.max(0, Math.min(state.canvasW, pos.x));
+    var clampedY = Math.max(0, Math.min(state.canvasH, pos.y));
+    state.vanishingPoints[state.draggingVP] = { x: clampedX, y: clampedY };
+    updateStatusBar();
+    render();
+    return;
+  }
+
+  if (state.tool === 'select') {
+    var vpIdx = findNearVP(pos, 22);
+    if (vpIdx >= 0) {
+      state.hoverVP = vpIdx;
+      canvas.style.cursor = 'grab';
+    } else {
+      state.hoverVP = null;
+      var glIdx = findNearGuideLine(pos, 8);
+      canvas.style.cursor = glIdx >= 0 ? 'pointer' : 'default';
+    }
+    render();
+  } else if (state.tool === 'guide' && state.draggingGuideStart) {
+    state.tempGuideLine = {
+      x1: state.draggingGuideStart.x,
+      y1: state.draggingGuideStart.y,
+      x2: pos.x,
+      y2: pos.y,
+    };
+    render();
+  } else if (state.tool === 'draw' && state.isDrawing) {
+    state.currentPath.push({ x: pos.x, y: pos.y });
+    render();
+  }
+});
+
+canvas.addEventListener('mouseup', function(e) {
+  if (state.draggingVP !== null) {
+    state.draggingVP = null;
+    canvas.style.cursor = 'default';
+    render();
+    return;
+  }
+
+  if (state.tool === 'guide' && state.draggingGuideStart) {
+    var pos = getCanvasPos(e);
+    var dx = pos.x - state.draggingGuideStart.x;
+    var dy = pos.y - state.draggingGuideStart.y;
+    if (Math.hypot(dx, dy) > 10) {
+      state.guideLines.push({
+        x1: state.draggingGuideStart.x,
+        y1: state.draggingGuideStart.y,
+        x2: pos.x,
+        y2: pos.y,
+        selected: false,
+      });
+      updateStatusBar();
+    }
+    state.draggingGuideStart = null;
+    state.tempGuideLine = null;
+    render();
+  } else if (state.tool === 'draw' && state.isDrawing) {
+    state.isDrawing = false;
+    if (state.currentPath && state.currentPath.length > 1) {
+      var pathCopy = state.currentPath.slice();
+      pathCopy.lineWidth = state.drawWidth;
+      state.drawPaths.push(pathCopy);
+    }
+    state.currentPath = null;
+    render();
+  }
+});
+
+canvas.addEventListener('mouseleave', function() {
+  if (state.draggingVP !== null) {
+    state.draggingVP = null;
+  }
+  state.hoverVP = null;
+  if (state.isDrawing) {
+    state.isDrawing = false;
+    if (state.currentPath && state.currentPath.length > 1) {
+      var pathCopy = state.currentPath.slice();
+      pathCopy.lineWidth = state.drawWidth;
+      state.drawPaths.push(pathCopy);
+    }
+    state.currentPath = null;
+  }
+  render();
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (state.selectedGuideIdx >= 0 && state.selectedGuideIdx < state.guideLines.length) {
+      state.guideLines.splice(state.selectedGuideIdx, 1);
+      state.selectedGuideIdx = -1;
+      updateStatusBar();
+      render();
+      showToast('已删除辅助线');
+    }
+  }
+
+  if (e.key === '1') setMode('one-point');
+  if (e.key === '2') setMode('two-point');
+  if (e.key === 'v' || e.key === 'V') setTool('select');
+  if (e.key === 'g' || e.key === 'G') setTool('guide');
+  if (e.key === 'b' || e.key === 'B') setTool('draw');
+  if ((e.key === 'e' || e.key === 'E') && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    exportPNG();
+  }
+});
+
+function clearDrawing() {
+  state.drawPaths = [];
+  state.currentPath = null;
+  state.isDrawing = false;
+  render();
+  showToast('已清除绘制内容');
+}
+
+function exportPNG() {
+  var prevSel = state.selectedGuideIdx;
+  state.selectedGuideIdx = -1;
+  render();
+
+  var filename = 'perspective-practice-' + Date.now() + '.png';
+
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob(function(blob) {
+      if (!blob) {
+        fallbackExport(filename);
+        return;
+      }
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    }, 'image/png');
+  } else {
+    fallbackExport(filename);
+  }
+
+  state.selectedGuideIdx = prevSel;
+  render();
+  showToast('已导出 PNG');
+}
+
+function fallbackExport(filename) {
+  var link = document.createElement('a');
+  link.download = filename;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+window.addEventListener('resize', resize);
+
+resize();
+initVanishingPoints();
+updateStatusBar();
+setTool('select');
+</script>
+
+</body>
+</html>
